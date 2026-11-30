@@ -49,11 +49,19 @@ jobs:
   #
   # Service containers are Linux-only, so this cannot be folded into the
   # matrixed `test` job that also covers Windows.
+  #
+  # 17 is the floor we have always tested; 19 is the current major. Keeping
+  # both catches a dependency on behaviour that changed between them.
   test-postgres:
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["17", "19"]
+    name: test-postgres (${{ matrix.postgres }})
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_USER: hookaido
           POSTGRES_PASSWORD: hookaido

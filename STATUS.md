@@ -1,7 +1,7 @@
 # Development Status
 
-Last updated: 2026-10-27
-Current release: v2.15.2
+Last updated: 2026-11-30
+Current release: v2.15.3
 
 Lightweight project snapshot. Canonical spec: `DESIGN.md`. Detailed change history: `CHANGELOG.md`. Prioritized work items: `BACKLOG.md`.
 

@@ -7,9 +7,23 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [2.15.3] - 2026-11-30
+
+A security patch release. v2.15.2 was built with Go 1.26.10, whose `net/http`
+HTTP/1 server can be crashed through a `MaxBytesReader` header race reachable
+from the public ingress listener; this release rebuilds the same code on Go
+1.26.11. No behavior, DSL, API, or default changes — upgrading is a drop-in
+replacement.
+
 ### Security
 
-- Bump the Go toolchain `1.26.10` → `1.26.11` to remediate GO-2026-6859, an HTTP/1 server crash caused by a `MaxBytesReader` header race in `net/http`, reported reachable by `govulncheck` on the ingress, forward-auth, and outbound delivery paths. `govulncheck ./...` now reports no findings.
+- Bump the Go toolchain `1.26.10` → `1.26.11` to remediate GO-2026-6859, an HTTP/1 server crash caused by a `MaxBytesReader` header race in `net/http`, reported reachable by `govulncheck` on the ingress, forward-auth, and outbound delivery paths.
+- Bump `golang.org/x/net` `v0.61.0` → `v0.62.0` for GO-2026-6866 and GO-2026-6860 in `x/net/html`. Hookaido does not call the affected code, but image and dependency scanners report it regardless of reachability. `govulncheck ./...` now reports no findings at symbol or module level.
+
+### Changed
+
+- Routine dependency bumps since 2.15.2 (Go modules including `modernc.org/sqlite` and `google.golang.org/grpc`, GitHub Actions, and the `alpine` container base-image digest, via Dependabot).
+- CI runs the Postgres backend and cross-backend contract tests against PostgreSQL 17 and 19.
 
 ## [2.15.2] - 2026-10-27
 
@@ -758,7 +772,8 @@ Originally tagged as the non-SemVer `v1.3`; the tag was renamed to `v1.3.0` (sam
 - Mixed queue backends rejected at compile time.
 - Hot reload now correctly rejects changes to `defaults.max_body`, `defaults.max_headers`, and `defaults.publish_policy` (previously silently ignored).
 
-[Unreleased]: https://github.com/nuetzliches/hookaido/compare/v2.15.2...HEAD
+[Unreleased]: https://github.com/nuetzliches/hookaido/compare/v2.15.3...HEAD
+[2.15.3]: https://github.com/nuetzliches/hookaido/compare/v2.15.2...v2.15.3
 [2.15.2]: https://github.com/nuetzliches/hookaido/compare/v2.15.1...v2.15.2
 [2.15.1]: https://github.com/nuetzliches/hookaido/compare/v2.15.0...v2.15.1
 [2.15.0]: https://github.com/nuetzliches/hookaido/compare/v2.14.0...v2.15.0

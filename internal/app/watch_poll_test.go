@@ -379,27 +379,33 @@ func TestPollConfig_ReportsOnlyTheSettledContent(t *testing.T) {
 	// The gap is a fraction of pollSettleDelay rather than a bare duration, but
 	// the gap alone cannot carry the test: a loaded `-race` runner can stretch
 	// one of these sleeps past the settle window whatever it is set to, and then
-	// a prefix really did hold still. So record when each chunk hit the disk and
-	// judge a partial report against that timeline below, instead of assuming
-	// the sleeps were timely.
+	// a prefix really did hold still. So record when each chunk became visible
+	// and judge a partial report against that timeline below, instead of
+	// assuming the sleeps were timely.
+	//
+	// Visible means around the write, not after the Sync: a reader sees the
+	// bytes as soon as the write returns. Timing after the Sync hid a slow first
+	// fsync from the timeline -- the prefix held still through it, the poller
+	// rightly reported it, and the measured gap still came out short.
 	const chunkGap = pollSettleDelay / 5
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	var prefixes []string
-	var writtenAt []time.Time
+	var writeStart, writeEnd []time.Time
 	content := ""
 	for _, chunk := range []string{"# v2\n", "route \"/a\" {}\n", "route \"/b\" {}\n"} {
+		writeStart = append(writeStart, time.Now())
 		if _, err := f.WriteString(chunk); err != nil {
 			t.Fatalf("write chunk: %v", err)
 		}
+		writeEnd = append(writeEnd, time.Now())
 		if err := f.Sync(); err != nil {
 			t.Fatalf("sync: %v", err)
 		}
 		content += chunk
 		prefixes = append(prefixes, content)
-		writtenAt = append(writtenAt, time.Now())
 		time.Sleep(chunkGap)
 	}
 	if err := f.Close(); err != nil {
@@ -424,9 +430,13 @@ func TestPollConfig_ReportsOnlyTheSettledContent(t *testing.T) {
 			// stalled longer than that after this prefix, the prefix genuinely
 			// settled: reporting it is correct, and the full config is still
 			// reported once it settles too.
-			if i := indexOfString(prefixes, got); i >= 0 && i+1 < len(writtenAt) {
-				if stall := writtenAt[i+1].Sub(writtenAt[i]); stall >= pollSettleDelay {
-					t.Logf("writer stalled %v after chunk %d, so %q had settled; still waiting for the full config", stall, i+1, got)
+			//
+			// The callback re-reads the file when it is called, so it can see a
+			// later prefix than the one the poller settled on. Any stall at or
+			// before the reported prefix therefore excuses it.
+			if i := indexOfString(prefixes, got); i >= 0 {
+				if k, stall := settledStall(writeStart, writeEnd, i); k >= 0 {
+					t.Logf("writer stalled %v after chunk %d, so %q may have settled; still waiting for the full config", stall, k+1, got)
 					continue
 				}
 			}
@@ -435,6 +445,20 @@ func TestPollConfig_ReportsOnlyTheSettledContent(t *testing.T) {
 			t.Fatal("the settled config was never reported")
 		}
 	}
+}
+
+// settledStall reports the first prefix k <= upTo that could have held still
+// for a whole settle window, and for how long at most: from the moment chunk k
+// started becoming visible until chunk k+1 finished becoming visible. It
+// returns -1 when every gap was shorter, so no prefix up to upTo can have
+// settled.
+func settledStall(writeStart, writeEnd []time.Time, upTo int) (int, time.Duration) {
+	for k := 0; k <= upTo && k+1 < len(writeEnd); k++ {
+		if stall := writeEnd[k+1].Sub(writeStart[k]); stall >= pollSettleDelay {
+			return k, stall
+		}
+	}
+	return -1, 0
 }
 
 func indexOfString(values []string, want string) int {

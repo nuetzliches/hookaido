@@ -7,6 +7,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Security
+
+- Bump the Go toolchain `1.26.10` → `1.26.11` to remediate GO-2026-6859, an HTTP/1 server crash caused by a `MaxBytesReader` header race in `net/http`, reported reachable by `govulncheck` on the ingress, forward-auth, and outbound delivery paths. `govulncheck ./...` now reports no findings.
+
 ## [2.15.2] - 2026-10-27
 
 A patch release that makes `hookaido mcp serve` usable from the MCP clients
